@@ -1,0 +1,5 @@
+CREATE DATABASE IF NOT EXISTS pedidosbodegas CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE USER IF NOT EXISTS 'pedidos_user'@'%' IDENTIFIED BY 'CAMBIA_ESTA_PASSWORD';
+GRANT ALL PRIVILEGES ON pedidosbodegas.* TO 'pedidos_user'@'%';
+FLUSH PRIVILEGES;

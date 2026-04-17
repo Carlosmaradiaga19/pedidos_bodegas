@@ -1,0 +1,277 @@
+@model CreateOrderViewModel
+@{
+    ViewData["Title"] = "Nuevo pedido de bodega";
+    var prioridades = (string[]?)ViewBag.Prioridades ?? Array.Empty<string>();
+    var tiposPedido = (string[]?)ViewBag.TiposPedido ?? Array.Empty<string>();
+}
+
+<div class="grid two stack-fix">
+    <section class="card hero-banner glow">
+        <div class="section-title">
+            <div>
+                <span class="badge">Jefe de bodega</span>
+                <h2 style="margin-top:.5rem;">Solicitud de productos</h2>
+                <p>Ahora ves el <strong>precio de costo</strong>, el <strong>subtotal por línea</strong> y un resumen del total del pedido por proveedor antes de enviarlo.</p>
+            </div>
+            <span class="badge info">@(Model.Productos?.Count ?? 0) productos activos</span>
+        </div>
+        <div class="hero-stats hero-stats-four">
+            <div class="mini-stat"><span class="muted">Bodega</span><strong>@Model.Bodega</strong></div>
+            <div class="mini-stat"><span class="muted">Seleccionados</span><strong id="selectedProducts">0</strong></div>
+            <div class="mini-stat"><span class="muted">Unidades</span><strong id="selectedUnits">0</strong></div>
+            <div class="mini-stat"><span class="muted">Costo total</span><strong id="selectedCost">L 0.00</strong></div>
+        </div>
+    </section>
+
+    <section class="card glow sticky-side">
+        <h3 class="panel-title">Resumen por proveedor</h3>
+        <div id="providerTotals" class="provider-summary-list">
+            <div class="provider-total-card muted">Aún no hay cantidades capturadas.</div>
+        </div>
+        <div class="quick-actions top-gap">
+            <button class="btn btn-soft" type="button" onclick="limpiarCantidadesPedido()">Limpiar cantidades</button>
+            <button class="btn btn-soft" type="button" id="toggleSelectedBtn" onclick="toggleSoloSeleccionados()">Ver solo seleccionados</button>
+        </div>
+    </section>
+</div>
+
+<section class="card glow">
+    <div class="header-line">
+        <div>
+            <h2 style="margin:0;">@(Model.EsEdicion ? "Modificar pedido rechazado" : "Formulario del pedido")</h2>
+            <div class="muted">@(Model.EsEdicion ? "Este pedido fue rechazado. Ajusta las cantidades o datos necesarios y vuelve a enviarlo." : "Captura cantidades solo en los productos que necesitas. El sistema calcula el costo por línea automáticamente.")</div>
+        </div>
+        <span class="badge alt">Operación diaria</span>
+    </div>
+
+    <form asp-action="Crear" method="post" id="pedidoForm" onsubmit="return confirmarEnvioPedido(event)">
+        <input asp-for="OrderId" type="hidden" />
+        <input asp-for="EsEdicion" type="hidden" />
+        <div class="grid three">
+            <div class="field"><label>Bodega</label><input asp-for="Bodega" readonly /></div>
+            <div class="field"><label asp-for="Fecha">Fecha</label><input asp-for="Fecha" type="date" /></div>
+            <div class="field">
+                <label asp-for="Prioridad">Prioridad</label>
+                <select asp-for="Prioridad">
+                    @foreach (var p in prioridades) { <option value="@p">@p</option> }
+                </select>
+            </div>
+        </div>
+
+        <div class="grid two">
+            <div class="field">
+                <label asp-for="TipoPedido">Tipo de pedido</label>
+                <select asp-for="TipoPedido">
+                    @foreach (var t in tiposPedido) { <option value="@t">@t</option> }
+                </select>
+            </div>
+            <div class="field"><label asp-for="FechaEntregaEstimada">Fecha requerida</label><input asp-for="FechaEntregaEstimada" type="date" /></div>
+        </div>
+
+        <div class="grid one">
+            <div class="field"><label asp-for="Observaciones">Observaciones</label><textarea asp-for="Observaciones" rows="3" placeholder="Notas opcionales para compras"></textarea></div>
+        </div>
+
+
+        <div class="toolbar-panel order-toolbar" style="margin-top:14px; margin-bottom:12px;">
+            <div class="field toolbar-field"><label>Buscar</label><input type="text" id="buscarProducto" placeholder="Código, producto o proveedor" oninput="filtrarProductosPedido()" /></div>
+            <div class="field compact-field"><label>Resumen</label><input type="text" id="resumenPedido" value="0 productos · 0 unidades · L 0.00" readonly /></div>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Código</th><th>Producto</th><th>Proveedor</th><th>Costo</th><th>Cantidad</th><th>Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (Model.Productos == null || !Model.Productos.Any())
+                {
+                    <tr><td colspan="6" class="muted">No hay productos activos disponibles.</td></tr>
+                }
+                else
+                {
+                    @for (int i = 0; i < Model.Productos.Count; i++)
+                    {
+                        <tr class="fila-producto pedido-row" data-search="@($"{Model.Productos[i].Codigo} {Model.Productos[i].Producto} {Model.Productos[i].Proveedor}".ToLower())" data-provider="@Model.Productos[i].Proveedor" data-cost="@Model.Productos[i].PrecioCosto.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                            <td>
+                                <span class="code-pill">@Model.Productos[i].Codigo</span>
+                                <input type="hidden" asp-for="Productos[i].ProductId" class="product-id-hidden" />
+                            </td>
+                            <td>@Model.Productos[i].Producto</td>
+                            <td>@Model.Productos[i].Proveedor</td>
+                            <td class="money-cell">L @Model.Productos[i].PrecioCosto.ToString("N2")</td>
+                            <td><input asp-for="Productos[i].Cantidad" class="cantidad-pedido" type="number" min="0" step="1" value="0" onfocus="seleccionarCantidad(this)" onclick="seleccionarCantidad(this)" oninput="actualizarResumenPedido(); filtrarProductosPedido();" onkeydown="manejarEnterCantidad(event, this)" /></td>
+                            <td class="money-cell subtotal-pedido">L 0.00</td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="quick-actions">
+            <button class="btn btn-success" type="submit">@(Model.EsEdicion ? "Guardar cambios y reenviar" : "Enviar pedido")</button>
+            <a class="btn btn-soft" asp-action="MisPedidos">Ver mis pedidos</a>
+        </div>
+    </form>
+</section>
+
+@section Scripts {
+<script>
+let soloSeleccionados = false;
+
+function formatMoney(value){
+  return `L ${Number(value || 0).toLocaleString('es-HN', {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+}
+
+function actualizarResumenPedido(){
+  const rows = [...document.querySelectorAll('.pedido-row')];
+  let totalProductos = 0;
+  let totalUnidades = 0;
+  let totalCosto = 0;
+  const providerMap = new Map();
+
+  rows.forEach(row => {
+    const input = row.querySelector('.cantidad-pedido');
+    const subtotalCell = row.querySelector('.subtotal-pedido');
+    const cantidad = Number(input?.value || 0);
+    const costo = Number(row.dataset.cost || 0);
+    const subtotal = cantidad * costo;
+
+    if (subtotalCell) subtotalCell.textContent = formatMoney(subtotal);
+
+    if (cantidad > 0) {
+      totalProductos += 1;
+      totalUnidades += cantidad;
+      totalCosto += subtotal;
+      const provider = row.dataset.provider || 'Sin proveedor';
+      const current = providerMap.get(provider) || { cantidad: 0, costo: 0 };
+      current.cantidad += cantidad;
+      current.costo += subtotal;
+      providerMap.set(provider, current);
+    }
+  });
+
+  const resumen = document.getElementById('resumenPedido');
+  const selectedProducts = document.getElementById('selectedProducts');
+  const selectedUnits = document.getElementById('selectedUnits');
+  const selectedCost = document.getElementById('selectedCost');
+  if (resumen) resumen.value = `${totalProductos} productos · ${totalUnidades} unidades · ${formatMoney(totalCosto)}`;
+  if (selectedProducts) selectedProducts.textContent = totalProductos;
+  if (selectedUnits) selectedUnits.textContent = totalUnidades;
+  if (selectedCost) selectedCost.textContent = formatMoney(totalCosto);
+
+  const providerTotals = document.getElementById('providerTotals');
+  if (providerTotals) {
+    if (providerMap.size === 0) {
+      providerTotals.innerHTML = '<div class="provider-total-card muted">Aún no hay cantidades capturadas.</div>';
+    } else {
+      providerTotals.innerHTML = [...providerMap.entries()]
+        .sort((a,b) => b[1].costo - a[1].costo)
+        .map(([provider, data]) => `
+          <div class="provider-total-card">
+            <strong>${provider}</strong>
+            <div class="muted">${data.cantidad} unidades</div>
+            <div class="provider-total-money">${formatMoney(data.costo)}</div>
+          </div>`).join('');
+    }
+  }
+}
+
+function filtrarProductosPedido(){
+  const q = (document.getElementById('buscarProducto')?.value || '').toLowerCase().trim();
+  document.querySelectorAll('.pedido-row').forEach(row => {
+    const matchesText = !q || (row.dataset.search || '').includes(q);
+    const cantidadInput = row.querySelector('.cantidad-pedido');
+    const cantidad = Number(cantidadInput?.value || 0);
+    const matchesSelected = !soloSeleccionados || cantidad > 0;
+    row.style.display = (matchesText && matchesSelected) ? '' : 'none';
+  });
+}
+
+function limpiarCantidadesPedido(){
+  document.querySelectorAll('.cantidad-pedido').forEach(input => input.value = '0');
+  actualizarResumenPedido();
+  filtrarProductosPedido();
+}
+
+
+function seleccionarCantidad(input){
+  if (!input) return;
+  window.setTimeout(() => {
+    try { input.select(); } catch {}
+  }, 0);
+}
+
+function obtenerInputsCantidadVisibles(){
+  return [...document.querySelectorAll('.pedido-row')]
+    .filter(row => row.style.display !== 'none')
+    .map(row => row.querySelector('.cantidad-pedido'))
+    .filter(Boolean);
+}
+
+function manejarEnterCantidad(event, input){
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  const inputs = obtenerInputsCantidadVisibles();
+  const index = inputs.indexOf(input);
+  if (index === -1) return;
+
+  actualizarResumenPedido();
+  filtrarProductosPedido();
+
+  const next = inputs[index + 1];
+  if (!next) return;
+  if (!next.value) next.value = '0';
+  next.focus();
+  seleccionarCantidad(next);
+}
+
+function toggleSoloSeleccionados(){
+  soloSeleccionados = !soloSeleccionados;
+  const btn = document.getElementById('toggleSelectedBtn');
+  if (btn) btn.textContent = soloSeleccionados ? 'Ver todos' : 'Ver solo seleccionados';
+  filtrarProductosPedido();
+}
+
+
+function prepararEnvioPedido(){
+  document.querySelectorAll('.pedido-row').forEach(row => {
+    const cantidadInput = row.querySelector('.cantidad-pedido');
+    const hiddenId = row.querySelector('.product-id-hidden');
+    const cantidad = Number(cantidadInput?.value || 0);
+    const active = cantidad > 0;
+    if (cantidadInput) cantidadInput.disabled = !active;
+    if (hiddenId) hiddenId.disabled = !active;
+  });
+}
+
+function restaurarCamposPedido(){
+  document.querySelectorAll('.pedido-row').forEach(row => {
+    const cantidadInput = row.querySelector('.cantidad-pedido');
+    const hiddenId = row.querySelector('.product-id-hidden');
+    if (cantidadInput) cantidadInput.disabled = false;
+    if (hiddenId) hiddenId.disabled = false;
+  });
+}
+
+function confirmarEnvioPedido(event){
+  const mensajeConfirmacion = @(Model.EsEdicion ? "\"¿Está seguro de guardar los cambios y reenviar el pedido?\"" : "\"¿Está seguro de enviar el pedido?\"");
+  const ok = window.confirm(mensajeConfirmacion);
+  if (!ok) {
+    if (event) event.preventDefault();
+    restaurarCamposPedido();
+    return false;
+  }
+
+  prepararEnvioPedido();
+  return true;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  actualizarResumenPedido();
+  filtrarProductosPedido();
+});
+</script>
+}

@@ -1,0 +1,55 @@
+@model OrderDisplayViewModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <title>Pedido @Model.Id</title>
+    <style>
+        body{font-family:Arial;padding:24px}
+        table{width:100%;border-collapse:collapse;margin-top:16px}
+        th,td{border:1px solid #999;padding:8px;text-align:left}
+        .small{color:#555;margin:4px 0}
+        .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+        .card{border:1px solid #bbb;padding:12px;border-radius:8px}
+        .money{font-weight:700}
+    </style>
+</head>
+<body onload="window.print()">
+    <h1>Pedido #@Model.Id</h1>
+    <div class="small">Bodega: @Model.Bodega</div>
+    <div class="small">Solicitud: @Model.FechaSolicitud.ToString("dd/MM/yyyy")</div>
+    <div class="small">Estado: @Model.Estado</div>
+    <div class="small">Tipo de pedido: @Model.TipoPedido</div>
+    <div class="small">Prioridad: @Model.Prioridad</div>
+    <div class="small">ETA: @(Model.FechaEntregaEstimada?.ToString("yyyy-MM-dd") ?? "sin fecha")</div>
+    <div class="small">Observaciones: @(string.IsNullOrWhiteSpace(Model.Observaciones) ? "sin observaciones" : Model.Observaciones)</div>
+    <div class="small money">Costo total del pedido: L @Model.TotalCostoPedido.ToString("N2")</div>
+
+    @if (Model.TotalesPorProveedor.Any())
+    {
+        <div class="grid">
+            @foreach (var totalProv in Model.TotalesPorProveedor)
+            {
+                <div class="card">
+                    <strong>@totalProv.Proveedor</strong>
+                    <div class="small">Unidades: @totalProv.TotalCantidad</div>
+                    <div class="money">Total proveedor: L @totalProv.TotalCosto.ToString("N2")</div>
+                </div>
+            }
+        </div>
+    }
+
+    <table>
+        <thead><tr><th>Código</th><th>Producto</th><th>Proveedor</th><th>Costo</th><th>Cantidad</th><th>Subtotal</th></tr></thead>
+        <tbody>
+        @foreach (var item in Model.Items)
+        {
+            <tr><td>@item.Codigo</td><td>@item.Producto</td><td>@item.Proveedor</td><td>L @item.PrecioCosto.ToString("N2")</td><td>@item.Cantidad</td><td>L @item.TotalCosto.ToString("N2")</td></tr>
+        }
+        </tbody>
+    </table>
+</body>
+</html>

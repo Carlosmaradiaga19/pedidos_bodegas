@@ -1,0 +1,600 @@
+@model UsersPageViewModel
+@{
+    ViewData["Title"] = "Gestión de usuarios y bodegas";
+}
+
+<style>
+    .users-admin-grid { display:grid; gap:20px; }
+    .quick-jump-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px; margin-bottom:12px; }
+    .quick-jump-card { padding:18px; border-radius:22px; background:linear-gradient(180deg, rgba(11,18,32,.92), rgba(15,23,42,.94)); border:1px solid rgba(148,163,184,.16); box-shadow:0 18px 38px rgba(2,8,23,.22); }
+    .quick-jump-card h3 { margin:0 0 6px 0; }
+    .quick-jump-card p { margin:0 0 14px 0; color:var(--muted); }
+    .quick-jump-card .field { margin-bottom:10px; }
+    .quick-jump-card .field:last-child { margin-bottom:0; }
+    .search-summary { color:var(--muted); font-size:.92rem; margin-top:8px; }
+    .flash-highlight { outline:2px solid rgba(96,165,250,.85); box-shadow:0 0 0 4px rgba(96,165,250,.16); }
+    .hidden-by-filter { display:none !important; }
+    .compact-panels { display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:18px; }
+    .compact-panel { padding:18px; border-radius:22px; background:linear-gradient(180deg, rgba(11,18,32,.92), rgba(15,23,42,.94)); border:1px solid rgba(148,163,184,.16); box-shadow:0 18px 38px rgba(2,8,23,.22); }
+    .compact-panel h3 { margin:0 0 6px 0; }
+    .compact-panel p { margin:0 0 14px 0; color:var(--muted); }
+    .table-shell { overflow:auto; border-radius:20px; border:1px solid rgba(148,163,184,.16); }
+    .compact-table { width:100%; border-collapse:collapse; min-width:920px; }
+    .compact-table thead th {
+        position:sticky; top:0; z-index:2; text-align:left; font-size:.84rem; letter-spacing:.03em; text-transform:uppercase;
+        background:rgba(15,23,42,.98); color:#cbd5e1; padding:14px 12px; border-bottom:1px solid rgba(148,163,184,.16);
+    }
+    .compact-table tbody tr.data-row td { padding:12px; border-bottom:1px solid rgba(148,163,184,.08); vertical-align:top; }
+    .compact-table tbody tr.data-row:hover td { background:rgba(15,23,42,.42); }
+    .compact-table tbody tr.editor-row td {
+        padding:0; background:rgba(8,15,28,.96); border-bottom:1px solid rgba(148,163,184,.08);
+    }
+    .compact-table tbody tr.editor-row.hidden-row { display:none; }
+    .editor-wrap { padding:18px; }
+    .table-title { font-weight:700; }
+    .table-sub { color:var(--muted); font-size:.9rem; margin-top:4px; }
+    .table-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .table-actions .btn { padding:8px 12px; }
+    .assignments-chip-list { display:flex; flex-wrap:wrap; gap:6px; }
+    .assignments-chip { padding:6px 10px; border-radius:999px; background:rgba(59,130,246,.12); color:#bfdbfe; font-size:.8rem; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .status-dot { display:inline-flex; align-items:center; gap:8px; }
+    .status-dot::before { content:""; width:10px; height:10px; border-radius:50%; background:#22c55e; box-shadow:0 0 0 4px rgba(34,197,94,.12); }
+    .status-dot.inactive::before { background:#f59e0b; box-shadow:0 0 0 4px rgba(245,158,11,.12); }
+    .multi-picker { position:relative; }
+    .multi-picker-toggle {
+        width:100%; display:flex; justify-content:space-between; align-items:center; gap:10px;
+        padding:12px 14px; border-radius:14px; background:rgba(15,23,42,.72); color:var(--text);
+        border:1px solid rgba(148,163,184,.18); cursor:pointer; font-weight:600;
+    }
+    .multi-picker-toggle small { color:var(--muted); font-weight:500; }
+    .multi-picker-menu {
+        position:absolute; inset:auto 0 0 0; transform:translateY(calc(100% + 8px)); z-index:30;
+        background:rgba(7,13,25,.98); border:1px solid rgba(96,165,250,.24); border-radius:18px;
+        box-shadow:0 20px 40px rgba(2,8,23,.34); padding:14px; display:none;
+    }
+    .multi-picker.open .multi-picker-menu { display:block; }
+    .picker-toolbar { display:grid; gap:10px; margin-bottom:10px; }
+    .picker-toolbar input { width:100%; }
+    .picker-toolbar-actions { display:flex; gap:10px; flex-wrap:wrap; }
+    .picker-toolbar-actions button {
+        border:none; background:rgba(59,130,246,.12); color:#bfdbfe; border-radius:999px; padding:8px 12px; cursor:pointer;
+    }
+    .picker-options { max-height:260px; overflow:auto; display:grid; gap:8px; }
+    .picker-option {
+        display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:14px;
+        background:rgba(15,23,42,.56); border:1px solid rgba(148,163,184,.10);
+    }
+    .picker-option input { width:auto; }
+    .picker-option strong { display:block; }
+    .picker-option small { color:var(--muted); display:block; }
+    .picker-option.dimmed { opacity:.55; }
+    .panel-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+    .counter-pill { display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:999px; background:rgba(59,130,246,.14); color:#bfdbfe; }
+    @@media (max-width: 900px) {
+        .compact-table { min-width:780px; }
+    }
+    @@media (max-width: 760px) {
+        .multi-picker-menu { position:static; transform:none; margin-top:10px; }
+    }
+</style>
+
+<div class="users-admin-grid">
+    <section class="card glow quick-jump-card">
+        <div class="section-title">
+            <div>
+                <span class="badge">Navegación rápida</span>
+                <h2>Usuarios y bodegas con buscador</h2>
+                <p>Ubica usuarios y bodegas desde listas desplegables o filtrando por texto. Las listas de abajo ahora son compactas con encabezados para ahorrar espacio.</p>
+            </div>
+            <span class="badge info">@Model.Usuarios.Count usuario(s) · @Model.CatalogoBodegas.Count bodega(s)</span>
+        </div>
+        <div class="quick-jump-grid">
+            <div class="quick-jump-card">
+                <h3>Usuarios creados</h3>
+                <p>Busca un usuario por nombre, rol, correo o username, o selecciónalo desde la lista desplegable.</p>
+                <div class="field">
+                    <label>Lista desplegable de usuarios</label>
+                    <select id="userJumpSelect" onchange="jumpToEntityRow('user', this.value)">
+                        <option value="">Selecciona un usuario</option>
+                        @foreach (var usuario in Model.Usuarios)
+                        {
+                            <option value="@usuario.Id">@usuario.Nombre · @usuario.Username · @usuario.Rol</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Buscador de usuarios</label>
+                    <input type="text" id="userFilterInput" placeholder="Escribe nombre, usuario, rol o correo" oninput="filterEntityRows('user', this.value)" />
+                </div>
+                <div class="search-summary">Resultados visibles: <strong id="userVisibleCount">@Model.Usuarios.Count</strong></div>
+            </div>
+            <div class="quick-jump-card">
+                <h3>Bodegas creadas</h3>
+                <p>Busca una bodega por nombre o estado, o selecciónala desde la lista desplegable.</p>
+                <div class="field">
+                    <label>Lista desplegable de bodegas</label>
+                    <select id="bodegaJumpSelect" onchange="jumpToEntityRow('bodega', this.value)">
+                        <option value="">Selecciona una bodega</option>
+                        @foreach (var bodega in Model.CatalogoBodegas)
+                        {
+                            <option value="@bodega.Id">@bodega.Nombre · @(bodega.Activa ? "ACTIVA" : "INACTIVA")</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Buscador de bodegas</label>
+                    <input type="text" id="bodegaFilterInput" placeholder="Escribe nombre o estado" oninput="filterEntityRows('bodega', this.value)" />
+                </div>
+                <div class="search-summary">Resultados visibles: <strong id="bodegaVisibleCount">@Model.CatalogoBodegas.Count</strong></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card glow">
+        <div class="section-title">
+            <div>
+                <span class="badge">Administración</span>
+                <h2>Crear bodegas y usuarios</h2>
+                <p>Las altas quedan guardadas y abajo se muestran en listas compactas con encabezados.</p>
+            </div>
+        </div>
+
+        <div class="compact-panels">
+            <section class="compact-panel">
+                <h3>Nueva bodega</h3>
+                <p>Crea las bodegas manualmente y luego asígnalas a usuarios o módulos operativos.</p>
+                <form asp-action="CrearBodega" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="field"><label>Nombre de bodega</label><input name="Nombre" placeholder="Ejemplo: bodega Danlí 5301" required /></div>
+                    <button class="btn btn-success" type="submit">Crear bodega</button>
+                </form>
+            </section>
+
+            <section class="compact-panel">
+                <h3>Nuevo usuario</h3>
+                <p>Para compradores puedes definir si reciben pedidos de almacén, compra directa o ambos. Si lo necesitas, también puedes asignarles bodegas visibles.</p>
+                <form asp-action="CrearUsuario" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="grid two">
+                        <div class="field"><label>Usuario</label><input name="Username" autocomplete="off" required /></div>
+                        <div class="field"><label>Nombre</label><input name="Nombre" required /></div>
+                        <div class="field">
+                            <label>Rol</label>
+                            <select name="Rol">
+                                <option value="bodega">bodega</option>
+                                <option value="supervisor">supervisor</option>
+                                <option value="comprador">comprador</option>
+                                <option value="admin">admin</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Bodega principal</label>
+                            <input name="Bodega" list="activeBodegasList" placeholder="Busca o selecciona una bodega" />
+                        </div>
+                        <div class="field full-width"><label>Correo</label><input name="Email" type="email" placeholder="bodega@empresa.com" /></div>
+                        <div class="field full-width">
+                            <label>Permisos de recepción para comprador</label>
+                            <div class="inline-flex" style="gap:14px; flex-wrap:wrap;">
+                                <label><input type="checkbox" name="PuedeRecibirPedidoAlmacen" value="true" /> Pedido almacén</label>
+                                <label><input type="checkbox" name="PuedeRecibirCompraDirecta" value="true" /> Compra directa</label>
+                            </div>
+                            <div class="table-sub">Solo aplica cuando el rol es comprador.</div>
+                        </div>
+                        <div class="field full-width">
+                            <label>Bodegas asignadas</label>
+                            <div class="multi-picker" data-picker>
+                                <button class="multi-picker-toggle" type="button" data-picker-toggle>
+                                    <span data-picker-label>Seleccionar bodegas</span>
+                                    <small><span data-picker-count>0</span> seleccionada(s)</small>
+                                </button>
+                                <div class="multi-picker-menu">
+                                    <div class="picker-toolbar">
+                                        <input type="text" placeholder="Buscar bodega asignable" data-picker-search />
+                                        <div class="picker-toolbar-actions">
+                                            <button type="button" data-picker-action="select-visible">Marcar visibles</button>
+                                            <button type="button" data-picker-action="clear-visible">Limpiar visibles</button>
+                                        </div>
+                                    </div>
+                                    <div class="picker-options">
+                                        @foreach (var b in Model.BodegaOpciones)
+                                        {
+                                            <label class="picker-option @(b.Activa ? "" : "dimmed")" data-picker-option data-search="@($"{b.Nombre} {(b.Activa ? "activa" : "inactiva")}".ToLowerInvariant())">
+                                                <input type="checkbox" name="AssignedBodegaIds" value="@b.Id" @(b.Activa ? "" : "disabled") data-picker-checkbox />
+                                                <span>
+                                                    <strong>@b.Nombre</strong>
+                                                    <small>@(b.Activa ? "activa" : "inactiva")</small>
+                                                </span>
+                                            </label>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field full-width">
+                            <label>Contraseña inicial</label>
+                            <div class="password-row">
+                                <input name="Password" type="password" autocomplete="new-password" id="newUserPassword" required />
+                                <button class="btn btn-soft password-toggle" type="button" onclick="togglePassword('newUserPassword', this)">Ver</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-success" type="submit">Guardar usuario</button>
+                </form>
+            </section>
+        </div>
+    </section>
+
+    <section class="card glow">
+        <div class="panel-toolbar">
+            <div>
+                <h2 style="margin:0;">Bodegas registradas</h2>
+                <div class="muted">Lista compacta con encabezados para ahorrar espacio.</div>
+            </div>
+            <span class="counter-pill">Visibles: <strong id="bodegaVisibleCountTop">@Model.CatalogoBodegas.Count</strong></span>
+        </div>
+        <div class="table-shell">
+            <table class="compact-table">
+                <thead>
+                    <tr>
+                        <th style="width:34%;">Bodega</th>
+                        <th style="width:18%;">Estado</th>
+                        <th>Resumen</th>
+                        <th style="width:170px;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var bodega in Model.CatalogoBodegas)
+                    {
+                        var bodegaSearch = $"{bodega.Nombre} {(bodega.Activa ? "activa" : "inactiva")}".ToLowerInvariant();
+                        <tr class="data-row entity-row bodega-row" id="bodega-@bodega.Id" data-entity-type="bodega" data-search="@bodegaSearch">
+                            <td>
+                                <div class="table-title">@bodega.Nombre</div>
+                                <div class="table-sub mono">ID: @bodega.Id</div>
+                            </td>
+                            <td>
+                                <span class="status-dot @(bodega.Activa ? "" : "inactive")">@(bodega.Activa ? "ACTIVA" : "INACTIVA")</span>
+                            </td>
+                            <td>
+                                <div class="table-sub">Disponible para crear usuarios, asignaciones y filtros del sistema.</div>
+                            </td>
+                            <td>
+                                <div class="table-actions">
+                                    <button class="btn btn-soft" type="button" onclick="toggleEditorRow('bodega-editor-@bodega.Id', this)">Editar</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr class="editor-row hidden-row" id="bodega-editor-@bodega.Id">
+                            <td colspan="4">
+                                <div class="editor-wrap">
+                                    <form asp-action="EditarBodega" method="post" class="grid two">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="Id" value="@bodega.Id" />
+                                        <div class="field"><label>Nombre</label><input name="Nombre" value="@bodega.Nombre" required /></div>
+                                        <div class="field">
+                                            <label>Estado</label>
+                                            <select name="Activa">
+                                                @if (bodega.Activa)
+                                                {
+                                                    <option value="true" selected>Activa</option>
+                                                    <option value="false">Inactiva</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="true">Activa</option>
+                                                    <option value="false" selected>Inactiva</option>
+                                                }
+                                            </select>
+                                        </div>
+                                        <div class="table-actions">
+                                            <button class="btn" type="submit">Actualizar bodega</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card glow">
+        <div class="panel-toolbar">
+            <div>
+                <h2 style="margin:0;">Usuarios registrados</h2>
+                <div class="muted">Lista compacta con encabezados. Cada fila tiene edición desplegable.</div>
+            </div>
+            <span class="counter-pill">Visibles: <strong id="userVisibleCountTop">@Model.Usuarios.Count</strong></span>
+        </div>
+        <div class="table-shell">
+            <table class="compact-table">
+                <thead>
+                    <tr>
+                        <th style="width:12%;">Usuario</th>
+                        <th style="width:18%;">Nombre</th>
+                        <th style="width:10%;">Rol</th>
+                        <th style="width:16%;">Bodega principal</th>
+                        <th style="width:18%;">Correo</th>
+                        <th>Bodegas asignadas</th>
+                        <th style="width:200px;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in Model.Usuarios)
+                    {
+                        var userSearch = $"{u.Nombre} {u.Username} {u.Rol} {u.Bodega} {u.Email} {string.Join(' ', u.AssignedBodegaNombres)}".ToLowerInvariant();
+                        <tr class="data-row entity-row user-row" id="user-@u.Id" data-entity-type="user" data-search="@userSearch">
+                            <td>
+                                <div class="table-title mono">@u.Username</div>
+                                <div class="table-sub">ID: @u.Id</div>
+                            </td>
+                            <td>
+                                <div class="table-title">@u.Nombre</div>
+                            </td>
+                            <td>
+                                <span class="pill info">@u.Rol</span>
+                            </td>
+                            <td>
+                                <div class="table-sub">@(string.IsNullOrWhiteSpace(u.Bodega) ? "Sin bodega" : u.Bodega)</div>
+                            </td>
+                            <td>
+                                <div class="table-sub">@(string.IsNullOrWhiteSpace(u.Email) ? "Sin correo" : u.Email)</div>
+                                @if (u.Rol == "comprador")
+                                {
+                                    var tiposComprador = new List<string>();
+                                    if (u.PuedeRecibirPedidoAlmacen) { tiposComprador.Add("pedido almacén"); }
+                                    if (u.PuedeRecibirCompraDirecta) { tiposComprador.Add("compra directa"); }
+                                    <div class="table-sub">Recibe: @(tiposComprador.Any() ? string.Join(", ", tiposComprador) : "sin tipos asignados")</div>
+                                }
+                            </td>
+                            <td>
+                                @if (u.AssignedBodegaNombres.Any())
+                                {
+                                    <div class="assignments-chip-list">
+                                        @foreach (var nombre in u.AssignedBodegaNombres.Take(3))
+                                        {
+                                            <span class="assignments-chip">@nombre</span>
+                                        }
+                                        @if (u.AssignedBodegaNombres.Count > 3)
+                                        {
+                                            <span class="assignments-chip">+@(u.AssignedBodegaNombres.Count - 3)</span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="table-sub">Sin asignaciones</div>
+                                }
+                            </td>
+                            <td>
+                                <div class="table-actions">
+                                    <button class="btn btn-soft" type="button" onclick="toggleEditorRow('user-editor-@u.Id', this)">Editar</button>
+                                    @if (u.Username != "admin")
+                                    {
+                                        <form asp-action="EliminarUsuario" method="post" class="inline" onsubmit="return confirm('¿Eliminar este usuario?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@u.Id" />
+                                            <button class="btn btn-danger" type="submit">Eliminar</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                        <tr class="editor-row hidden-row" id="user-editor-@u.Id">
+                            <td colspan="7">
+                                <div class="editor-wrap">
+                                    <form asp-action="EditarUsuario" method="post" class="grid two">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="Id" value="@u.Id" />
+                                        <div class="field"><label>Nombre</label><input name="Nombre" value="@u.Nombre" required /></div>
+                                        <div class="field">
+                                            <label>Rol</label>
+                                            <select name="Rol">
+                                                @if (u.Rol == "bodega") { <option value="bodega" selected>bodega</option> } else { <option value="bodega">bodega</option> }
+                                                @if (u.Rol == "supervisor") { <option value="supervisor" selected>supervisor</option> } else { <option value="supervisor">supervisor</option> }
+                                                @if (u.Rol == "comprador") { <option value="comprador" selected>comprador</option> } else { <option value="comprador">comprador</option> }
+                                                @if (u.Rol == "admin") { <option value="admin" selected>admin</option> } else { <option value="admin">admin</option> }
+                                            </select>
+                                        </div>
+                                        <div class="field">
+                                            <label>Bodega principal</label>
+                                            <input name="Bodega" value="@u.Bodega" list="activeBodegasList" placeholder="Busca o selecciona una bodega" />
+                                        </div>
+                                        <div class="field"><label>Correo</label><input name="Email" type="email" value="@u.Email" placeholder="bodega@empresa.com" /></div>
+                                        <div class="field full-width">
+                                            <label>Permisos de recepción para comprador</label>
+                                            <div class="inline-flex" style="gap:14px; flex-wrap:wrap;">
+                                                <label><input type="checkbox" name="PuedeRecibirPedidoAlmacen" value="true" @(u.PuedeRecibirPedidoAlmacen ? "checked" : "") /> Pedido almacén</label>
+                                                <label><input type="checkbox" name="PuedeRecibirCompraDirecta" value="true" @(u.PuedeRecibirCompraDirecta ? "checked" : "") /> Compra directa</label>
+                                            </div>
+                                            <div class="table-sub">Solo aplica cuando el rol es comprador.</div>
+                                        </div>
+                                        <div class="field full-width">
+                                            <label>Bodegas asignadas</label>
+                                            <div class="multi-picker" data-picker>
+                                                <button class="multi-picker-toggle" type="button" data-picker-toggle>
+                                                    <span data-picker-label>Seleccionar bodegas</span>
+                                                    <small><span data-picker-count>@u.AssignedBodegaIds.Count</span> seleccionada(s)</small>
+                                                </button>
+                                                <div class="multi-picker-menu">
+                                                    <div class="picker-toolbar">
+                                                        <input type="text" placeholder="Buscar bodega asignable" data-picker-search />
+                                                        <div class="picker-toolbar-actions">
+                                                            <button type="button" data-picker-action="select-visible">Marcar visibles</button>
+                                                            <button type="button" data-picker-action="clear-visible">Limpiar visibles</button>
+                                                        </div>
+                                                    </div>
+                                                    <div class="picker-options">
+                                                        @foreach (var b in Model.BodegaOpciones)
+                                                        {
+                                                            var marcado = u.AssignedBodegaIds.Contains(b.Id);
+                                                            <label class="picker-option @((b.Activa || marcado) ? "" : "dimmed")" data-picker-option data-search="@($"{b.Nombre} {(b.Activa ? "activa" : "inactiva")}".ToLowerInvariant())">
+                                                                <input type="checkbox" name="AssignedBodegaIds" value="@b.Id" @(marcado ? "checked" : "") @((b.Activa || marcado) ? "" : "disabled") data-picker-checkbox />
+                                                                <span>
+                                                                    <strong>@b.Nombre</strong>
+                                                                    <small>@(b.Activa ? "activa" : "inactiva")</small>
+                                                                </span>
+                                                            </label>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="field">
+                                            <label>Nueva contraseña</label>
+                                            <div class="password-row">
+                                                <input name="Password" type="password" autocomplete="new-password" id="editPwd_@u.Id" placeholder="Déjala vacía para no cambiar" />
+                                                <button class="btn btn-soft password-toggle" type="button" onclick="togglePassword('editPwd_@u.Id', this)">Ver</button>
+                                            </div>
+                                        </div>
+                                        <div class="table-actions full-width">
+                                            <button class="btn" type="submit">Actualizar</button>
+                                        </div>
+                                    </form>
+
+                                    <div class="table-actions" style="margin-top:14px;">
+                                        <form asp-action="ResetPassword" method="post" class="inline-flex">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@u.Id" />
+                                            <div class="password-row compact">
+                                                <input type="password" name="nuevaPassword" id="resetPwd_@u.Id" placeholder="Nueva clave" required />
+                                                <button class="btn btn-soft password-toggle" type="button" onclick="togglePassword('resetPwd_@u.Id', this)">Ver</button>
+                                            </div>
+                                            <button class="btn btn-muted" type="submit">Reset</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<datalist id="activeBodegasList">
+    @foreach (var b in Model.Bodegas)
+    {
+        <option value="@b"></option>
+    }
+</datalist>
+
+@section Scripts {
+<script>
+    function updateVisibleCounters(type) {
+        const visible = Array.from(document.querySelectorAll(`.${type}-row.data-row`)).filter(row => !row.classList.contains('hidden-by-filter')).length;
+        const main = document.getElementById(`${type}VisibleCount`);
+        const top = document.getElementById(`${type}VisibleCountTop`);
+        if (main) main.textContent = visible;
+        if (top) top.textContent = visible;
+    }
+
+    function filterEntityRows(type, term) {
+        const value = (term || '').toLowerCase().trim();
+        document.querySelectorAll(`.${type}-row.data-row`).forEach(row => {
+            const text = (row.dataset.search || '').toLowerCase();
+            const hide = value && !text.includes(value);
+            row.classList.toggle('hidden-by-filter', hide);
+            const editor = document.getElementById(`${type}-editor-${row.id.split('-')[1]}`);
+            if (editor) {
+                editor.classList.toggle('hidden-by-filter', hide);
+                if (hide) editor.classList.add('hidden-row');
+            }
+        });
+        updateVisibleCounters(type);
+    }
+
+    function jumpToEntityRow(type, id) {
+        if (!id) return;
+        const row = document.getElementById(`${type}-${id}`);
+        if (!row) return;
+        row.classList.remove('hidden-by-filter');
+        const editor = document.getElementById(`${type}-editor-${id}`);
+        if (editor) editor.classList.remove('hidden-by-filter');
+        updateVisibleCounters(type);
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        row.classList.add('flash-highlight');
+        setTimeout(() => row.classList.remove('flash-highlight'), 1800);
+    }
+
+    function toggleEditorRow(id, button) {
+        const row = document.getElementById(id);
+        if (!row) return;
+        row.classList.toggle('hidden-row');
+        if (button) button.textContent = row.classList.contains('hidden-row') ? 'Editar' : 'Cerrar';
+    }
+
+    function updatePickerSummary(picker) {
+        const checkboxes = picker.querySelectorAll('[data-picker-checkbox]');
+        const checked = Array.from(checkboxes).filter(x => x.checked);
+        const countNode = picker.querySelector('[data-picker-count]');
+        const labelNode = picker.querySelector('[data-picker-label]');
+        if (countNode) countNode.textContent = checked.length;
+        if (labelNode) {
+            if (checked.length === 0) {
+                labelNode.textContent = 'Seleccionar bodegas';
+            } else {
+                const names = checked.slice(0, 2).map(x => x.closest('[data-picker-option]')?.querySelector('strong')?.textContent?.trim()).filter(Boolean);
+                labelNode.textContent = checked.length > 2 ? `${names.join(', ')} +${checked.length - 2}` : names.join(', ');
+            }
+        }
+    }
+
+    function filterPickerOptions(picker, term) {
+        const value = (term || '').toLowerCase().trim();
+        picker.querySelectorAll('[data-picker-option]').forEach(option => {
+            const text = (option.dataset.search || '').toLowerCase();
+            option.classList.toggle('hidden-by-filter', value && !text.includes(value));
+        });
+    }
+
+    function toggleVisiblePickerOptions(picker, checked) {
+        picker.querySelectorAll('[data-picker-option]:not(.hidden-by-filter) [data-picker-checkbox]').forEach(box => {
+            if (!box.disabled) box.checked = checked;
+        });
+        updatePickerSummary(picker);
+    }
+
+    document.addEventListener('click', function (event) {
+        document.querySelectorAll('[data-picker]').forEach(picker => {
+            const toggle = picker.querySelector('[data-picker-toggle]');
+            if (toggle && toggle.contains(event.target)) {
+                picker.classList.toggle('open');
+            } else if (!picker.contains(event.target)) {
+                picker.classList.remove('open');
+            }
+        });
+
+        const actionButton = event.target.closest('[data-picker-action]');
+        if (actionButton) {
+            const picker = actionButton.closest('[data-picker]');
+            if (!picker) return;
+            const action = actionButton.getAttribute('data-picker-action');
+            if (action === 'select-visible') toggleVisiblePickerOptions(picker, true);
+            if (action === 'clear-visible') toggleVisiblePickerOptions(picker, false);
+        }
+    });
+
+    document.addEventListener('input', function (event) {
+        if (event.target.matches('[data-picker-search]')) {
+            const picker = event.target.closest('[data-picker]');
+            if (picker) filterPickerOptions(picker, event.target.value);
+        }
+    });
+
+    document.addEventListener('change', function (event) {
+        if (event.target.matches('[data-picker-checkbox]')) {
+            const picker = event.target.closest('[data-picker]');
+            if (picker) updatePickerSummary(picker);
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-picker]').forEach(updatePickerSummary);
+        updateVisibleCounters('user');
+        updateVisibleCounters('bodega');
+    });
+</script>
+}

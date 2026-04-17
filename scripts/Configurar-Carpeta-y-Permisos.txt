@@ -1,0 +1,4 @@
+1. Copia el contenido de la carpeta publish a C:\Sites\PedidosBodegas
+2. Crea la carpeta C:\Sites\PedidosBodegas\logs
+3. Da permisos Modify a IIS AppPool\PedidosBodegasPool sobre C:\Sites\PedidosBodegas
+4. Instala .NET 10 Hosting Bundle en el servidor

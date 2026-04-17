@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - Pedidos de bodegas</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand-wrap">
+            <div class="brand-mark">PB</div>
+            <div>
+                <h1 class="brand">Pedidos de mercadería</h1>
+                <div class="muted">Compras, bodegas y catálogo centralizado</div>
+            </div>
+        </div>
+        <nav class="nav">
+            <a asp-controller="Home" asp-action="Index">Inicio</a>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                if (User.IsInRole("bodega"))
+                {
+                    <a asp-controller="Bodega" asp-action="Index">Nuevo pedido</a>
+                    <a asp-controller="Bodega" asp-action="MisPedidos">Mis pedidos</a>
+                }
+                if (User.IsInRole("admin") || User.IsInRole("supervisor"))
+                {
+                    <a asp-controller="Admin" asp-action="Index">@(User.IsInRole("admin") ? "Dashboard" : "Pedidos asignados")</a>
+                    @if (User.IsInRole("admin"))
+                    {
+                        <a asp-controller="Admin" asp-action="Usuarios">Usuarios</a>
+                    }
+                }
+                if (User.IsInRole("comprador"))
+                {
+                    <a asp-controller="Comprador" asp-action="Index">Pedidos recibidos</a>
+                }
+                <a asp-controller="Account" asp-action="ChangePassword">Cambiar contraseña</a>
+                <form asp-controller="Account" asp-action="Logout" method="post" class="inline">
+                    @Html.AntiForgeryToken()
+                    <button class="btn btn-danger">Salir</button>
+                </form>
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="Login">Iniciar sesión</a>
+            }
+        </nav>
+    </header>
+
+    <div class="app-shell">
+        @if (ViewData["Title"] != null)
+        {
+            <div class="page-header">
+                <h2 class="page-title">@ViewData["Title"]</h2>
+            </div>
+        }
+
+        <main class="container">
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert error">@TempData["Error"]</div>
+            }
+            else if (TempData["Success"] != null)
+            {
+                <div class="alert success">@TempData["Success"]</div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+    <script>
+        function togglePassword(id, btn) {
+            const input = document.getElementById(id);
+            if (!input) return;
+            const isPassword = input.type === 'password';
+            input.type = isPassword ? 'text' : 'password';
+            if (btn) btn.textContent = isPassword ? 'Ocultar' : 'Ver';
+        }
+    </script>
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,600 @@
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = Model.ScopeTitle;
+}
+
+<div class="grid metrics metrics-six">
+    @if (Model.CanManageCatalog)
+    {
+        <div class="metric"><span>Productos</span><strong>@Model.TotalProductos</strong><small>Catálogo total</small></div>
+        <div class="metric"><span>Activos</span><strong>@Model.TotalProductosActivos</strong><small>Disponibles para bodega</small></div>
+        <div class="metric"><span>Inactivos</span><strong>@Model.TotalProductosInactivos</strong><small>Ocultos de bodega</small></div>
+        <div class="metric"><span>Bloqueados</span><strong>@Model.TotalProductosBloqueados</strong><small>No se pueden pedir</small></div>
+    }
+    <div class="metric"><span>Pedidos</span><strong>@Model.TotalPedidos</strong><small>@(Model.IsRestrictedToAssignments ? "De bodegas asignadas" : "Registrados")</small></div>
+    <div class="metric"><span>Bodegas</span><strong>@Model.TotalBodegasConPedidos</strong><small>@(Model.IsRestrictedToAssignments ? "Bodegas visibles" : "Con movimiento")</small></div>
+    <div class="metric"><span>Costo total</span><strong>L @Model.TotalCostoSolicitado.ToString("N2")</strong><small>Valor solicitado</small></div>
+    <div class="metric"><span>Pendientes</span><strong>@Model.TotalPendientes</strong><small>Por atender</small></div>
+</div>
+
+<section class="card glow hero-banner subtle-banner">
+    <div class="header-line">
+        <div>
+            <span class="badge alt">@(Model.CanManageCatalog ? "Admin pro" : "Módulo operativo")</span>
+            <h2 style="margin:.4rem 0 0 0;">@Model.ScopeTitle</h2>
+            <div class="muted">@(Model.IsRestrictedToAssignments ? "Solo ves pedidos de las bodegas que te asignaron." : "Control del módulo con filtros visuales y seguimiento de pedidos recibidos.")</div>
+            @if (Model.IsRestrictedToAssignments)
+            {
+                <div class="muted" style="margin-top:.7rem;">Bodegas asignadas: @(Model.AssignedBodegas.Any() ? string.Join(", ", Model.AssignedBodegas) : "sin asignaciones")</div>
+            }
+        </div>
+        @if (Model.CanManageCatalog || Model.IsRestrictedToAssignments)
+        {
+        <div class="inline-flex">
+            <a class="btn btn-success" asp-action="ExportarResumen" asp-route-bodega="@Model.FiltroBodega" asp-route-fecha="@Model.FiltroFecha" asp-route-estado="@Model.FiltroEstado" asp-route-archivo="@Model.FiltroArchivo">Exportar resumen</a>
+            <a class="btn btn-muted" asp-action="ExportarPedidos" asp-route-bodega="@Model.FiltroBodega" asp-route-fecha="@Model.FiltroFecha" asp-route-estado="@Model.FiltroEstado" asp-route-archivo="@Model.FiltroArchivo">Exportar pedidos</a>
+        </div>
+        }
+    </div>
+</section>
+
+@if (Model.CanManageCatalog)
+{
+<div class="grid two stack-fix">
+    <section class="card glow">
+        <h3 class="panel-title">Importar catálogo</h3>
+        <p class="panel-subtitle">El Excel puede traer: <strong>codigo</strong>, <strong>producto</strong>, <strong>proveedor</strong>, <strong>precio_costo</strong> y opcional <strong>estado</strong>.</p>
+        <form asp-action="ImportarCatalogo" method="post" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <div class="field">
+                <label>Archivo Excel</label>
+                <input type="file" name="archivo" accept=".xlsx" required />
+            </div>
+            <button class="btn btn-success" type="submit">Cargar productos</button>
+        </form>
+    </section>
+
+    <section class="card glow">
+        <h3 class="panel-title">Cargar producto manualmente</h3>
+        <form asp-action="CrearProducto" method="post">
+            @Html.AntiForgeryToken()
+            <div class="grid two">
+                <div class="field"><label>Código</label><input name="Codigo" required /></div>
+                <div class="field"><label>Proveedor</label><input name="Proveedor" required /></div>
+            </div>
+            <div class="grid two">
+                <div class="field"><label>Producto</label><input name="Producto" required /></div>
+                <div class="field"><label>Precio de costo</label><input name="PrecioCosto" type="number" min="0" step="0.01" value="0" required /></div>
+            </div>
+            <div class="field">
+                <label>Estado</label>
+                <select name="Estado">
+                    @foreach (var e in Model.EstadosProducto)
+                    {
+                        <option value="@e">@e</option>
+                    }
+                </select>
+            </div>
+            <button class="btn" type="submit">Guardar producto</button>
+        </form>
+    </section>
+</div>
+}
+
+<div class="grid three admin-insights">
+    <section class="card glow compact-card">
+        <h3 class="panel-title">Filtros del dashboard</h3>
+        <form method="get">
+            <div class="grid two compact-grid">
+                <div class="field">
+                    <label>Bodega</label>
+                    <select name="bodega">
+                        <option value="">Todas</option>
+                        @foreach (var b in Model.Bodegas)
+                        {
+                            <option value="@b" selected="@(Model.FiltroBodega == b)">@b</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Fecha</label>
+                    <input type="date" name="fecha" value="@Model.FiltroFecha" />
+                </div>
+                <div class="field">
+                    <label>Estado</label>
+                    <select name="estado">
+                        <option value="">Todos</option>
+                        @foreach (var e in Model.EstadosPedido)
+                        {
+                            <option value="@e" selected="@(Model.FiltroEstado == e)">@e</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Archivo</label>
+                    <select name="archivo">
+                        @foreach (var a in Model.EstadosArchivo)
+                        {
+                            <option value="@a" selected="@(Model.FiltroArchivo == a)">@a</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="quick-actions">
+                <button class="btn" type="submit">Aplicar filtros</button>
+                <a class="btn btn-soft" asp-action="Index">Limpiar</a>
+            </div>
+        </form>
+    </section>
+
+    <section class="card glow compact-card">
+        <h3 class="panel-title">Top productos</h3>
+        <div class="chart-box compact-bars">
+            @foreach (var item in Model.TopProductosChart)
+            {
+                <div class="bar-row">
+                    <div class="bar-label">@item.Label</div>
+                    <div class="bar-track"><div class="bar-fill" style="width:@item.Porcentaje%;"></div></div>
+                    <div class="bar-value">@item.Valor</div>
+                </div>
+            }
+            @if (!Model.TopProductosChart.Any())
+            {
+                <p class="muted">Sin datos todavía.</p>
+            }
+        </div>
+    </section>
+
+    <section class="card glow compact-card">
+        <h3 class="panel-title">Pedidos por estado</h3>
+        <div class="chart-box compact-bars">
+            @foreach (var item in Model.EstadosChart)
+            {
+                <div class="bar-row">
+                    <div class="bar-label">@item.Label</div>
+                    <div class="bar-track"><div class="bar-fill alt-fill" style="width:@item.Porcentaje%;"></div></div>
+                    <div class="bar-value">@item.Valor</div>
+                </div>
+            }
+            @if (!Model.EstadosChart.Any())
+            {
+                <p class="muted">Sin datos todavía.</p>
+            }
+        </div>
+    </section>
+</div>
+
+@if (Model.CanManageCatalog)
+{
+<section class="card glow">
+    <div class="header-line">
+        <div>
+            <h3 class="panel-title">Productos cargados</h3>
+            <div class="panel-subtitle">Busca, filtra por estado y edita el catálogo sin perder visibilidad.</div>
+        </div>
+        <span class="badge info"><span id="catalogCount">@Model.Productos.Count</span> visibles</span>
+    </div>
+
+    <div class="toolbar-panel">
+        <div class="field toolbar-field">
+            <label>Buscar en catálogo</label>
+            <input type="text" id="catalogSearch" placeholder="Código, producto o proveedor" />
+        </div>
+        <div class="chip-row" id="catalogStateChips">
+            <button type="button" class="chip active" data-state="">Todos</button>
+            @foreach (var estado in Model.EstadosProducto)
+            {
+                <button type="button" class="chip" data-state="@estado">@estado</button>
+            }
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Código</th>
+                    <th>Producto</th>
+                    <th>Proveedor</th>
+                    <th>Costo</th>
+                    <th>Estado</th>
+                    <th>Guardar</th>
+                </tr>
+            </thead>
+            <tbody id="catalogTableBody">
+            @if (!Model.Productos.Any())
+            {
+                <tr><td colspan="6" class="muted">No hay productos cargados todavía.</td></tr>
+            }
+            else
+            {
+                @foreach (var p in Model.Productos)
+                {
+                    <tr class="fila-producto" data-state="@p.Estado" data-search="@($"{p.Codigo} {p.Producto} {p.Proveedor} {p.PrecioCosto} {p.Estado}".ToLower())">
+                        <td colspan="6" style="padding:0; border-bottom:none;">
+                            <form asp-action="EditarProducto" method="post" class="product-row-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="Id" value="@p.Id" />
+                                <div class="product-row-grid">
+                                    <input name="Codigo" value="@p.Codigo" required />
+                                    <input name="Producto" value="@p.Producto" required />
+                                    <input name="Proveedor" value="@p.Proveedor" required />
+                                    <input name="PrecioCosto" type="number" min="0" step="0.01" value="@p.PrecioCosto.ToString(System.Globalization.CultureInfo.InvariantCulture)" required />
+                                    <select name="Estado">
+                                        @foreach (var e in Model.EstadosProducto)
+                                        {
+                                            <option value="@e" selected="@(p.Estado == e)">@e</option>
+                                        }
+                                    </select>
+                                    <button class="btn btn-soft" type="submit">Actualizar</button>
+                                </div>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+}
+
+<section class="card glow compact-orders-card">
+    <style>
+        .compact-orders-card .compact-order-table-wrap { overflow:auto; border-radius:20px; border:1px solid rgba(148,163,184,.14); }
+        .compact-orders-card .compact-order-table { width:100%; border-collapse:collapse; min-width:1180px; }
+        .compact-orders-card .compact-order-table thead th { position:sticky; top:0; z-index:2; text-align:left; font-size:.82rem; letter-spacing:.03em; text-transform:uppercase; background:rgba(15,23,42,.98); color:#cbd5e1; padding:13px 12px; border-bottom:1px solid rgba(148,163,184,.16); }
+        .compact-orders-card .compact-order-table tbody tr.summary-row td { padding:12px; border-bottom:1px solid rgba(148,163,184,.08); vertical-align:top; }
+        .compact-orders-card .compact-order-table tbody tr.summary-row:hover td { background:rgba(15,23,42,.42); }
+        .compact-orders-card .compact-order-table tbody tr.detail-row td { padding:0; border-bottom:1px solid rgba(148,163,184,.08); background:rgba(8,15,28,.96); }
+        .compact-orders-card .compact-order-table tbody tr.detail-row.hidden-row { display:none; }
+        .compact-orders-card .detail-wrap { padding:18px; }
+        .compact-orders-card .order-title { font-weight:800; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+        .compact-orders-card .order-sub { color:var(--muted); font-size:.9rem; margin-top:4px; }
+        .compact-orders-card .row-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+        .compact-orders-card .row-actions .btn { padding:8px 12px; }
+        .compact-orders-card .row-actions form.inline-flex { flex-wrap:wrap; }
+        .compact-orders-card .mini-badges { display:flex; gap:6px; flex-wrap:wrap; }
+        .compact-orders-card .details-grid { display:grid; grid-template-columns: 1.1fr 1fr; gap:16px; }
+        .compact-orders-card .details-box { padding:14px; border-radius:16px; background:rgba(15,23,42,.56); border:1px solid rgba(148,163,184,.08); }
+        .compact-orders-card .details-box h4 { margin:0 0 10px 0; }
+        .compact-orders-card .details-item-list { display:grid; gap:10px; }
+        .compact-orders-card .details-item { padding:12px; border-radius:14px; background:rgba(7,13,25,.82); border:1px solid rgba(148,163,184,.08); }
+        .compact-orders-card .details-item strong { display:block; margin-top:4px; }
+        .compact-orders-card .details-item .muted { margin-top:4px; }
+        .compact-orders-card .provider-summary-grid { display:grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+        @@media (max-width: 900px) { .compact-orders-card .details-grid { grid-template-columns:1fr; } }
+    </style>
+
+    <div class="header-line">
+        <div>
+            <h3 class="panel-title">Pedidos recibidos</h3>
+            <div class="panel-subtitle">Lista compacta con encabezados, buscador y detalle desplegable para ahorrar espacio.</div>
+        </div>
+        <span class="badge"><span id="ordersCount">@Model.PedidosRecientes.Count</span> visibles</span>
+    </div>
+
+    <div class="toolbar-panel">
+        <div class="field toolbar-field">
+            <label>Buscar en pedidos</label>
+            <input type="text" id="ordersSearch" placeholder="Pedido, bodega, código, producto, proveedor u observación" />
+        </div>
+        <div class="chip-row" id="ordersStateChips">
+            <button type="button" class="chip active" data-state="">Todos</button>
+            @foreach (var estado in Model.EstadosPedido)
+            {
+                <button type="button" class="chip" data-state="@estado">@estado</button>
+            }
+        </div>
+    </div>
+
+    @if (!Model.PedidosRecientes.Any())
+    {
+        <p class="muted">No hay pedidos para los filtros seleccionados.</p>
+    }
+    else
+    {
+        <div class="compact-order-table-wrap">
+            <table class="compact-order-table">
+                <thead>
+                    <tr>
+                        <th style="width:18%;">Pedido / Bodega</th>
+                        <th style="width:17%;">Fechas</th>
+                        <th style="width:12%;">Estado</th>
+                        <th style="width:12%;">Tipo</th>
+                        <th style="width:10%;">Prioridad</th>
+                        <th style="width:10%;">Productos</th>
+                        <th style="width:10%;">Unidades</th>
+                        <th style="width:13%;">Costo total</th>
+                        <th>Acciones rápidas</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersList">
+                @foreach (var pedido in Model.PedidosRecientes)
+                {
+                    var estadoClass = pedido.Estado == "rechazado" ? "rejected" : (pedido.Estado == "aprobado" ? "approved" : "pending");
+                    var orderSearch = $"{pedido.Id} {pedido.Bodega} {pedido.Estado} {pedido.TipoPedido} {pedido.Prioridad} {pedido.Observaciones} {string.Join(' ', pedido.Items.Select(i => $"{i.Codigo} {i.Producto} {i.Proveedor}"))}".ToLower();
+                    <tr class="summary-row order-summary-row" data-state="@pedido.Estado" data-search="@orderSearch">
+                        <td>
+                            <div class="order-title">
+                                <span class="code-pill">#@pedido.Id</span>
+                                <span>@pedido.Bodega</span>
+                            </div>
+                            <div class="order-sub">@(pedido.Archivado ? "Archivado" : "Activo")</div>
+                        </td>
+                        <td>
+                            <div><strong>Solicitud:</strong> @pedido.FechaSolicitud.ToString("dd/MM/yyyy")</div>
+                            <div class="order-sub"><strong>Registrado:</strong> @pedido.CreadoEn.ToString("dd/MM/yyyy HH:mm")</div>
+                        </td>
+                        <td><span class="pill @estadoClass">@pedido.Estado</span></td>
+                        <td><span class="pill alt">@pedido.TipoPedido</span></td>
+                        <td><span class="pill info">@pedido.Prioridad</span></td>
+                        <td>@pedido.TotalItems</td>
+                        <td>@pedido.TotalUnidades</td>
+                        <td><strong>L @pedido.TotalCostoPedido.ToString("N2")</strong></td>
+                        <td>
+                            <div class="row-actions">
+                                <form asp-action="ActualizarEstado" method="post" class="inline-flex">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@pedido.Id" />
+                                    <input type="hidden" name="bodega" value="@Model.FiltroBodega" />
+                                    <input type="hidden" name="fecha" value="@Model.FiltroFecha" />
+                                    <input type="hidden" name="estadoFiltro" value="@Model.FiltroEstado" />
+                                    <input type="hidden" name="archivo" value="@Model.FiltroArchivo" />
+                                    <select name="estado">
+                                        @foreach (var e in Model.EstadosPedido)
+                                        {
+                                            <option value="@e" selected="@(pedido.Estado == e)">@e</option>
+                                        }
+                                    </select>
+                                    <button class="btn btn-soft" type="submit">Guardar</button>
+                                </form>
+                                <button class="btn btn-soft" type="button" onclick="toggleCompactOrderRow(this)">Ver detalle</button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr class="detail-row hidden-row">
+                        <td colspan="9">
+                            <div class="detail-wrap">
+                                <div class="mini-badges">
+                                    <span class="pill alt">Tipo: @pedido.TipoPedido</span>
+                                    <span class="pill info">Prioridad: @pedido.Prioridad</span>
+                                    <span class="pill">@pedido.TotalItems productos</span>
+                                    <span class="pill">@pedido.TotalUnidades unidades</span>
+                                    <span class="pill archived">Costo total: L @pedido.TotalCostoPedido.ToString("N2")</span>
+                                    @if (pedido.Archivado) { <span class="pill archived">Archivado</span> }
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(pedido.Observaciones))
+                                {
+                                    <div class="note-box" style="margin-top:14px;"><strong>Observaciones:</strong> @pedido.Observaciones</div>
+                                }
+
+                                <div class="row-actions" style="margin-top:14px;">
+                                    @if (!pedido.Aprobado && pedido.Estado != "rechazado")
+                                    {
+                                        <form asp-action="Aprobar" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@pedido.Id" /><button class="btn btn-success" type="submit">Aprobar</button></form>
+                                        <form asp-action="Rechazar" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@pedido.Id" /><button class="btn btn-danger" type="submit">Rechazar</button></form>
+                                    }
+                                    @if (!pedido.Archivado)
+                                    {
+                                        <form asp-action="Archivar" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@pedido.Id" /><button class="btn btn-warn" type="submit">Archivar</button></form>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="Desarchivar" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@pedido.Id" /><button class="btn btn-success" type="submit">Desarchivar</button></form>
+                                    }
+                                    <a class="btn btn-muted" asp-action="ImprimirPedido" asp-route-id="@pedido.Id" target="_blank">Imprimir</a>
+                                    <form asp-action="EliminarPedido" method="post" onsubmit="return confirm('¿Eliminar pedido?');">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@pedido.Id" /><button class="btn btn-danger" type="submit">Eliminar</button></form>
+                                </div>
+
+                                <div class="details-grid" style="margin-top:16px;">
+                                    <div class="details-box">
+                                        <h4>Totales por proveedor</h4>
+                                        @if (pedido.TotalesPorProveedor.Any())
+                                        {
+                                            <div class="provider-summary-grid">
+                                                @foreach (var totalProv in pedido.TotalesPorProveedor)
+                                                {
+                                                    <div class="provider-total-card">
+                                                        <strong>@totalProv.Proveedor</strong>
+                                                        <div class="muted">@totalProv.TotalCantidad unidades</div>
+                                                        <div class="provider-total-money">L @totalProv.TotalCosto.ToString("N2")</div>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <p class="muted">Sin totales por proveedor.</p>
+                                        }
+                                    </div>
+                                    <div class="details-box">
+                                        <h4>Detalle del pedido</h4>
+                                        <div class="details-item-list">
+                                            @foreach (var item in pedido.Items)
+                                            {
+                                                <div class="details-item">
+                                                    <span class="code-pill">@item.Codigo</span>
+                                                    <strong>@item.Producto</strong>
+                                                    <div class="muted">Proveedor: @item.Proveedor</div>
+                                                    <div class="muted">Costo unitario: L @item.PrecioCosto.ToString("N2")</div>
+                                                    <div class="muted">Cantidad: @item.Cantidad</div>
+                                                    <div class="provider-total-money">Subtotal: L @item.TotalCosto.ToString("N2")</div>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<div class="grid two stack-fix">
+    <section class="card glow">
+        <div class="header-line">
+            <div>
+                <h3 class="panel-title">Resumen consolidado por producto</h3>
+                <div class="panel-subtitle">Qué debes comprar con base en los filtros actuales.</div>
+            </div>
+        </div>
+        <div class="table-wrap small-table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Código</th><th>Producto</th><th>Proveedor</th><th>Costo</th><th>Pedidos</th><th>Cantidad</th><th>Total costo</th></tr>
+                </thead>
+                <tbody>
+                @if (!Model.ResumenProductos.Any())
+                {
+                    <tr><td colspan="7" class="muted">No hay datos para los filtros actuales.</td></tr>
+                }
+                else
+                {
+                    @foreach (var r in Model.ResumenProductos)
+                    {
+                        <tr><td>@r.Codigo</td><td>@r.Producto</td><td>@r.Proveedor</td><td>L @r.PrecioCosto.ToString("N2")</td><td>@r.TotalPedidos</td><td>@r.TotalCantidad</td><td>L @r.TotalCosto.ToString("N2")</td></tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card glow">
+        <div class="header-line">
+            <div>
+                <h3 class="panel-title">Consolidado por proveedor</h3>
+                <div class="panel-subtitle">Proveedores con mayor movimiento según los filtros actuales.</div>
+            </div>
+        </div>
+        <div class="table-wrap small-table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Proveedor</th><th>Pedidos</th><th>Cantidad</th><th>Total costo</th></tr>
+                </thead>
+                <tbody>
+                @if (!Model.ResumenProveedores.Any())
+                {
+                    <tr><td colspan="4" class="muted">No hay datos para los filtros actuales.</td></tr>
+                }
+                else
+                {
+                    @foreach (var r in Model.ResumenProveedores)
+                    {
+                        <tr><td>@r.Proveedor</td><td>@r.TotalPedidos</td><td>@r.TotalCantidad</td><td>L @r.TotalCosto.ToString("N2")</td></tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+@if (Model.Bitacora.Any())
+{
+<section class="card glow compact-card">
+    <div class="header-line">
+        <div>
+            <h3 class="panel-title">Bitácora reciente</h3>
+            <div class="panel-subtitle">Últimos movimientos dentro del sistema.</div>
+        </div>
+    </div>
+    <div class="table-wrap small-table-wrap">
+        <table>
+            <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead>
+            <tbody>
+            @foreach (var b in Model.Bitacora.Take(12))
+            {
+                <tr><td>@b.Fecha.ToString("yyyy-MM-dd HH:mm")</td><td>@b.Usuario</td><td>@b.Accion</td><td>@b.Detalle</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+}
+
+@section Scripts {
+<script>
+(function(){
+    const catalogSearch = document.getElementById('catalogSearch');
+    const catalogRows = () => [...document.querySelectorAll('#catalogTableBody .fila-producto')];
+    const catalogCount = document.getElementById('catalogCount');
+    let catalogState = '';
+
+    function filterCatalog(){
+        const q = (catalogSearch?.value || '').toLowerCase().trim();
+        let visible = 0;
+        catalogRows().forEach(row => {
+            const matchesText = !q || (row.dataset.search || '').includes(q);
+            const matchesState = !catalogState || row.dataset.state === catalogState;
+            const show = matchesText && matchesState;
+            row.style.display = show ? '' : 'none';
+            if (show) visible++;
+        });
+        if (catalogCount) catalogCount.textContent = visible;
+    }
+
+    catalogSearch?.addEventListener('input', filterCatalog);
+    document.querySelectorAll('#catalogStateChips .chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#catalogStateChips .chip').forEach(x => x.classList.remove('active'));
+            btn.classList.add('active');
+            catalogState = btn.dataset.state || '';
+            filterCatalog();
+        });
+    });
+
+    const ordersSearch = document.getElementById('ordersSearch');
+    const ordersCards = () => [...document.querySelectorAll('.order-summary-row')];
+    const ordersCount = document.getElementById('ordersCount');
+    let orderState = '';
+
+    function filterOrders(){
+        const q = (ordersSearch?.value || '').toLowerCase().trim();
+        let visible = 0;
+        ordersCards().forEach(row => {
+            const matchesText = !q || (row.dataset.search || '').includes(q);
+            const matchesState = !orderState || row.dataset.state === orderState;
+            const show = matchesText && matchesState;
+            row.style.display = show ? '' : 'none';
+            const detailRow = row.nextElementSibling;
+            if (detailRow && detailRow.classList.contains('detail-row')) {
+                if (!show) detailRow.style.display = 'none';
+                else detailRow.style.display = detailRow.classList.contains('hidden-row') ? 'none' : '';
+            }
+            if (show) visible++;
+        });
+        if (ordersCount) ordersCount.textContent = visible;
+    }
+
+    ordersSearch?.addEventListener('input', filterOrders);
+    document.querySelectorAll('#ordersStateChips .chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#ordersStateChips .chip').forEach(x => x.classList.remove('active'));
+            btn.classList.add('active');
+            orderState = btn.dataset.state || '';
+            filterOrders();
+        });
+    });
+
+    window.toggleCompactOrderRow = function(button){
+        const summaryRow = button.closest('tr');
+        const detailRow = summaryRow?.nextElementSibling;
+        if (!detailRow || !detailRow.classList.contains('detail-row')) return;
+        const isHidden = detailRow.classList.contains('hidden-row');
+        detailRow.classList.toggle('hidden-row', !isHidden);
+        detailRow.style.display = isHidden ? '' : 'none';
+        button.textContent = isHidden ? 'Ocultar detalle' : 'Ver detalle';
+    };
+
+    filterCatalog();
+    filterOrders();
+})();
+</script>
+}

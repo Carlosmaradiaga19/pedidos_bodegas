@@ -1,0 +1,13 @@
+@{
+    ViewData["Title"] = "Error";
+}
+<section class="card glow">
+    <h2>Ocurrió un error</h2>
+    <p class="muted">La aplicación no pudo procesar la solicitud.</p>
+    <p class="muted">Si estás en tu equipo local, ejecuta la app con <strong>ASPNETCORE_ENVIRONMENT=Development</strong> para ver el detalle técnico.</p>
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert error">@TempData["Error"]</div>
+    }
+    <a class="btn" asp-controller="Home" asp-action="Index">Volver al inicio</a>
+</section>
